@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f7fb">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <title>{% if task %}Modifier la tâche{% else %}Nouvelle tâche{% endif %} · Dayplan</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="form-page">
+  <main class="form-shell">
+    <header class="form-topbar">
+      <a class="back-link" href="{{ url_for('index', day=day, view=view) }}" aria-label="Retour à la liste">‹ <span>Retour</span></a>
+      <a class="brand" href="{{ url_for('index', day=day, view=view) }}">dayplan<span>.</span></a>
+      <div class="form-header-actions">
+        {% if task %}
+        <form id="delete-task-form" method="post" action="{{ url_for('delete_task', task_id=task.id) }}" onsubmit="return confirm('Supprimer cette tâche ?')">
+          <input type="hidden" name="return_view" value="{{ view }}">
+          <button class="delete-icon" type="submit" title="Supprimer la tâche" aria-label="Supprimer la tâche">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v6m4-6v6"/></svg>
+          </button>
+        </form>
+        {% endif %}
+        <button class="save-icon" type="submit" form="task-form" title="Enregistrer" aria-label="Enregistrer">✓</button>
+      </div>
+    </header>
+
+    <section class="form-content">
+      <p class="eyebrow">{% if task %}Modifier la tâche{% else %}Nouvelle tâche{% endif %}</p>
+      <h1>{% if task %}Modifier la tâche{% else %}Créer une tâche{% endif %}</h1>
+
+      <form id="task-form" class="task-edit-form" method="post" action="{% if task %}{{ url_for('edit_task', task_id=task.id) }}{% else %}{{ url_for('create_task') }}{% endif %}">
+        <input type="hidden" name="return_day" value="{{ day }}">
+        <input type="hidden" name="return_view" value="{{ view }}">
+
+        <label class="page-field">
+          <span>Tâche</span>
+          <input name="title" maxlength="180" required placeholder="Ex. Appeler le garage" value="{{ task.title if task else '' }}">
+        </label>
+
+        <label class="page-field">
+          <span>Détail</span>
+          <textarea name="details" rows="3" placeholder="Précisions utiles (facultatif)">{{ task.details if task else '' }}</textarea>
+        </label>
+        <div id="details-link-preview" class="details-link-preview" hidden aria-live="polite">
+          <span>Liens cliquables</span>
+          <div id="details-link-list"></div>
+        </div>
+
+        <div class="page-field-grid">
+          <label class="page-field date-field">
+            <span>Date</span>
+            <input name="planned_date" type="date" required value="{{ task.planned_date if task else day }}">
+          </label>
+          <label class="page-field">
+            <span>Priorité</span>
+            <select name="priority">
+              <option value="urgent" {% if task and task.priority == 'urgent' %}selected{% endif %}>Urgent</option>
+              <option value="important" {% if task and task.priority == 'important' %}selected{% endif %}>Important</option>
+              <option value="normal" {% if not task or task.priority == 'normal' %}selected{% endif %}>Normal</option>
+              <option value="project" {% if task and task.priority == 'project' %}selected{% endif %}>Projet</option>
+              <option value="leisure" {% if task and task.priority == 'leisure' %}selected{% endif %}>Loisir</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="move-checkbox">
+          <input type="checkbox" name="move" value="yes" {% if task and task.move == 1 %}checked{% endif %}>
+          <span>Move</span>
+        </label>
+
+      </form>
+      <div class="form-bottom-actions {% if task %}has-delete{% endif %}">
+        {% if task %}<button class="bottom-delete-button" type="submit" form="delete-task-form">Supprimer</button>{% endif %}
+        <button class="bottom-save-button" type="submit" form="task-form">{% if task %}Enregistrer{% else %}Créer la tâche{% endif %}</button>
+      </div>
+    </section>
+  </main>
+  <script>
+    const dateField = document.querySelector('.date-field');
+    const dateInput = dateField.querySelector('input[type="date"]');
+    dateField.addEventListener('click', event => {
+      if (event.target === dateInput) return;
+      if (typeof dateInput.showPicker === 'function') {
+        try { dateInput.showPicker(); } catch (_) { dateInput.focus(); }
+      } else {
+        dateInput.focus();
+      }
+    });
+
+    const detailsInput = document.querySelector('textarea[name="details"]');
+    const detailsLinkPreview = document.getElementById('details-link-preview');
+    const detailsLinkList = document.getElementById('details-link-list');
+    const urlPattern = /(?:https?:\/\/|www\.)[^\s<>]+/gi;
+    function updateDetailsLinks() {
+      detailsLinkList.replaceChildren();
+      const matches = detailsInput.value.match(urlPattern) || [];
+      const urls = [...new Set(matches.map(value => value.replace(/[.,;:!?)}\]"']+$/, '')))];
+      for (const url of urls) {
+        const link = document.createElement('a');
+        link.href = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = url;
+        detailsLinkList.append(link);
+      }
+      detailsLinkPreview.hidden = urls.length === 0;
+    }
+    detailsInput.addEventListener('input', updateDetailsLinks);
+    updateDetailsLinks();
+  </script>
+</body>
+</html>

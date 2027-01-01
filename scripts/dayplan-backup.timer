@@ -1,0 +1,12 @@
+[Unit]
+Description=Run the Dayplan Rock Pi backup when the PC user session is available
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1h
+Persistent=true
+AccuracySec=1min
+Unit=dayplan-backup.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7fb">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <title>Dayplan</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="/?view={{ view }}">dayplan<span>.</span></a>
+    </header>
+
+    <section class="summary-row">
+      <div>
+        <h1>{% if view == 'today' %}Aujourd’hui{% else %}À venir{% endif %}</h1>
+        <p>{{ tasks|length }} tâche{% if tasks|length != 1 %}s{% endif %}</p>
+      </div>
+      <div class="summary-controls">
+        <nav class="view-switch" aria-label="Vues">
+          <a class="{% if view == 'today' %}active{% endif %}" href="/?view=today">Aujourd’hui</a>
+          <a class="{% if view == 'future' %}active{% endif %}" href="/?view=future">À venir</a>
+        </nav>
+        <form class="search-form" method="get" role="search">
+          <input type="hidden" name="view" value="{{ view }}">
+          <input type="hidden" name="priority" value="{{ priority_filter }}">
+          <input type="hidden" name="move" value="{{ move_filter }}">
+          <label class="visually-hidden" for="task-search">Rechercher dans les tâches</label>
+          <input id="task-search" type="search" name="q" value="{{ search_query }}" placeholder="Rechercher…">
+          <button type="submit" aria-label="Lancer la recherche"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.2"/><path d="m15.4 15.4 4.1 4.1"/></svg></button>
+        </form>
+      </div>
+    </section>
+
+    <div class="backup-status {% if backup_status.stale %}stale{% else %}fresh{% endif %}" role="status">
+      <span class="backup-status-mark" aria-hidden="true">{% if backup_status.stale %}!{% else %}✓{% endif %}</span>
+      <span>{{ backup_status.message }}</span>
+    </div>
+
+    <form class="filters" method="get">
+      <input type="hidden" name="view" value="{{ view }}">
+      <input type="hidden" name="q" value="{{ search_query }}">
+      <label>
+        <span class="visually-hidden">Filtrer par priorité</span>
+        <select name="priority" onchange="this.form.submit()">
+          <option value="">Toutes priorités</option>
+          {% for priority in priorities %}<option value="{{ priority }}" {% if priority_filter == priority %}selected{% endif %}>{{ {'urgent':'Urgent','important':'Important','normal':'Normal','project':'Projet','leisure':'Loisir'}[priority] }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>
+        <span class="visually-hidden">Filtrer par Move</span>
+        <select name="move" onchange="this.form.submit()">
+          <option value="">Tous les Move</option>
+          <option value="yes" {% if move_filter == 'yes' %}selected{% endif %}>🚶 Move oui</option>
+          <option value="no" {% if move_filter == 'no' %}selected{% endif %}>💻 Move non</option>
+        </select>
+      </label>
+      {% if priority_filter or move_filter %}<a class="clear-filters" href="/?view={{ view }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}">Effacer</a>{% endif %}
+      <span class="sort-hint">Tri automatique · priorité puis Move</span>
+    </form>
+
+    <section class="task-list" aria-label="Liste des tâches">
+      {% if tasks %}
+        {% set ns = namespace(last_date='') %}
+        {% for task in tasks %}
+          {% if view == 'future' and task.planned_date != ns.last_date %}
+            <h2 class="date-divider">{{ task.planned_date|date_fr }}</h2>
+            {% set ns.last_date = task.planned_date %}
+          {% endif %}
+          <div class="task-card priority-{{ task.priority }}" data-href="{{ url_for('edit_task_page', task_id=task.id, day=day, view=view) }}" tabindex="0" role="group" aria-label="Tâche : {{ task.title }}. Ouvrir la carte pour modifier.">
+            <div class="task-main">
+              <div class="task-title-line">
+                <span class="priority-label">{{ {'urgent':'Urgent','important':'Important','normal':'Normal','project':'Projet','leisure':'Loisir'}[task.priority] }}</span>
+                <h3>{{ task.title }}</h3>
+              </div>
+              {% if task.details %}<p class="task-details" title="{{ task.details }}">{{ task.details|linkify }}</p>{% endif %}
+              {% if task.move == 1 %}<span class="move-icon" title="À faire en bougeant" aria-label="À faire en bougeant">🏃</span>{% endif %}
+            </div>
+            <span class="task-open" aria-hidden="true">›</span>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state"><span>✓</span><strong>{% if search_query %}Aucun résultat{% else %}Rien à afficher{% endif %}</strong><p>{% if search_query %}Essaie un autre terme de recherche.{% else %}Ajoute une tâche ou change les filtres.{% endif %}</p></div>
+      {% endif %}
+    </section>
+  </main>
+
+  <a class="add-button" href="{{ url_for('new_task_page', view=view) }}" aria-label="Créer une tâche">+</a>
+<script>
+  document.querySelectorAll('.task-card').forEach(card => {
+    card.addEventListener('click', event => {
+      if (event.target.closest('a')) return;
+      window.location.href = card.dataset.href;
+    });
+    card.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        window.location.href = card.dataset.href;
+      }
+    });
+  });
+</script>
+</body>
+</html>
